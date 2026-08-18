@@ -48,13 +48,8 @@ export const mockStations = [
   { id: 19, name: "Dolny Sopot",           city: "Sopot",  district: "Dolny Sopot",        capacity: 10, available: 1,  status: "maintenance", avgBattery: 18 },
 ];
 
-// Przykładowe dane historyczne do wykresu (godzina -> liczba wypożyczeń).
-// Każde miasto ma inny profil ruchu:
-// - Gdańsk:  klasyczne dojazdy do pracy/szkoły, ostre piki 8:00 i 16-18:00
-// - Gdynia:  podobny wzorzec dojazdowy, ale bardziej rozjechany w ciągu dnia
-//            (dużo ruchu w porcie/biurowcach), łagodniejszy szczyt poranny
-// - Sopot:   miasto turystyczno-rozrywkowe — rano prawie nic, ruch rośnie
-//            w środku dnia i trzyma się do wieczora (spacery, molo, plaża)
+// Wszystkie dane sa podane losowo i aplikacja nie ma żadnego wzorca.
+
 export const usageHistoryByCity = {
   "Gdańsk": [
     { hour: "06:00", rentals: 10 },

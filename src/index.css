@@ -2,6 +2,122 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design system PulseBoard — wszystkie kolory w oklch, tokeny semantyczne
+ * podpięte pod tailwind.config.js (theme.extend.colors) tak, by działały
+ * jak zwykłe klasy Tailwinda (bg-brand, text-success, itd.).
+ */
+
+:root {
+  --radius: 0.875rem;
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --background: oklch(0.984 0.004 106);
+  --foreground: oklch(0.19 0.015 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.015 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.015 260);
+  --primary: oklch(0.22 0.018 260);
+  --primary-foreground: oklch(0.985 0.005 120);
+  --secondary: oklch(0.955 0.007 250);
+  --secondary-foreground: oklch(0.24 0.018 260);
+  --muted: oklch(0.962 0.006 250);
+  --muted-foreground: oklch(0.53 0.02 258);
+  --accent: oklch(0.955 0.03 130);
+  --accent-foreground: oklch(0.28 0.05 135);
+  --destructive: oklch(0.585 0.222 25);
+  --destructive-foreground: oklch(0.99 0.005 100);
+  --border: oklch(0.918 0.008 250);
+  --input: oklch(0.918 0.008 250);
+  --ring: oklch(0.79 0.19 128);
+
+  --brand: oklch(0.79 0.19 128);
+  --brand-foreground: oklch(0.2 0.03 130);
+  --brand-soft: oklch(0.955 0.055 128);
+
+  --success: oklch(0.58 0.15 152);
+  --success-soft: oklch(0.955 0.05 152);
+  --warning: oklch(0.72 0.16 72);
+  --warning-soft: oklch(0.965 0.06 80);
+  --info: oklch(0.58 0.14 255);
+  --info-soft: oklch(0.955 0.035 255);
+
+  --chart-1: oklch(0.79 0.19 128);
+  --chart-2: oklch(0.58 0.14 255);
+  --chart-3: oklch(0.72 0.16 72);
+  --chart-4: oklch(0.55 0.15 300);
+  --chart-5: oklch(0.62 0.13 200);
+
+  --gradient-brand: linear-gradient(135deg, var(--brand), oklch(0.86 0.16 145));
+  --shadow-card: 0 1px 2px oklch(0.2 0.02 260 / 6%), 0 8px 24px -12px oklch(0.2 0.02 260 / 12%);
+  --shadow-elevated: 0 20px 50px -24px oklch(0.2 0.02 260 / 28%);
+}
+
+.dark {
+  --background: oklch(0.17 0.012 260);
+  --foreground: oklch(0.97 0.005 250);
+  --card: oklch(0.215 0.014 260);
+  --card-foreground: oklch(0.97 0.005 250);
+  --popover: oklch(0.215 0.014 260);
+  --popover-foreground: oklch(0.97 0.005 250);
+  --primary: oklch(0.79 0.19 128);
+  --primary-foreground: oklch(0.2 0.03 130);
+  --secondary: oklch(0.27 0.016 260);
+  --secondary-foreground: oklch(0.97 0.005 250);
+  --muted: oklch(0.27 0.016 260);
+  --muted-foreground: oklch(0.7 0.02 258);
+  --accent: oklch(0.3 0.04 135);
+  --accent-foreground: oklch(0.93 0.09 128);
+  --destructive: oklch(0.65 0.19 25);
+  --destructive-foreground: oklch(0.99 0.005 100);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.79 0.19 128);
+
+  --brand: oklch(0.82 0.19 128);
+  --brand-foreground: oklch(0.19 0.03 130);
+  --brand-soft: oklch(0.32 0.06 130);
+
+  --success: oklch(0.72 0.15 152);
+  --success-soft: oklch(0.3 0.05 152);
+  --warning: oklch(0.8 0.15 78);
+  --warning-soft: oklch(0.32 0.05 80);
+  --info: oklch(0.72 0.12 255);
+  --info-soft: oklch(0.29 0.04 255);
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 30%), 0 8px 24px -12px oklch(0 0 0 / 45%);
+  --shadow-elevated: 0 20px 50px -24px oklch(0 0 0 / 60%);
+}
+
 html {
   scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: theme("fontFamily.sans");
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: theme("fontFamily.display");
+  letter-spacing: -0.02em;
+}
+
+@layer utilities {
+  .card-surface {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-card);
+  }
+
+  .gradient-brand {
+    background-image: var(--gradient-brand);
+  }
 }

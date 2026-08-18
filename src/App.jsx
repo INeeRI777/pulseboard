@@ -1,121 +1,173 @@
-import { useMemo, useState } from "react";
-import { Bike, AlertTriangle, BatteryCharging } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Bike, Coins, Gauge, Timer } from "lucide-react";
 
-import Header from "./components/Header";
-import StatCard from "./components/StatCard";
-import FilterBar from "./components/FilterBar";
-import StationTable from "./components/StationTable";
-import UsageChart from "./components/UsageChart";
-import CO2Calculator from "./components/CO2Calculator";
-import { mockStations } from "./data/mockStations";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { KpiCard } from "@/components/dashboard/KpiCard";
+import { RentalFilters } from "@/components/dashboard/RentalFilters";
+import { RentalsTable } from "@/components/dashboard/RentalsTable";
+import { RevenueChart } from "@/components/dashboard/RevenueChart";
+import { TariffBreakdown } from "@/components/dashboard/TariffBreakdown";
+import {
+  DATE_RANGES,
+  FLEET_SIZE,
+  isInRange,
+  mockRentals,
+  rentalCost,
+} from "@/data/rentals";
+import { minutes, pln } from "@/lib/format";
 import { useTheme } from "./hooks/useTheme";
+
+/** Licznik na żywo dla aktywnych przejazdów. */
+function useNow(intervalMs = 15000) {
+  const [now, setNow] = useState(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
+  const now = useNow();
 
-  // --- Stan filtrów i sortowania ---
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCity, setSelectedCity] = useState("all"); // "all" | "Gdańsk" | "Gdynia" | "Sopot"
-  const [highBatteryOnly, setHighBatteryOnly] = useState(false);
-  const [sortKey, setSortKey] = useState(null);
-  const [sortDirection, setSortDirection] = useState("asc");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [tariff, setTariff] = useState("all");
+  const [range, setRange] = useState("today");
 
-  const handleSortChange = (key) => {
-    if (sortKey === key) {
-      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDirection("asc");
-    }
+  const liveMinutes = (rental) => {
+    if (rental.status !== "active" || now == null) return rental.durationMin;
+    return Math.max(1, Math.round((now - new Date(rental.startedAt).getTime()) / 60_000));
   };
 
-  const visibleStations = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+  const inRange = useMemo(() => mockRentals.filter((r) => isInRange(r, range)), [range]);
 
-    let result = mockStations.filter((station) => {
-      const matchesSearch =
-        term === "" ||
-        `${station.name} ${station.district} ${station.city}`
-          .toLowerCase()
-          .includes(term);
+  const stats = useMemo(() => {
+    const active = inRange.filter((r) => r.status === "active");
+    const billable = inRange.filter((r) => r.status !== "cancelled");
+    const completed = inRange.filter((r) => r.status === "completed");
 
-      const matchesCity = selectedCity === "all" || station.city === selectedCity;
-
-      const matchesBattery = !highBatteryOnly || station.avgBattery > 50;
-
-      return matchesSearch && matchesCity && matchesBattery;
-    });
-
-    if (sortKey) {
-      result = [...result].sort((a, b) => {
-        const diff = a[sortKey] - b[sortKey];
-        return sortDirection === "asc" ? diff : -diff;
-      });
+    const revenueByTariff = { standard: 0, subscription: 0, daily: 0 };
+    const ridesByTariff = { standard: 0, subscription: 0, daily: 0 };
+    for (const r of billable) {
+      revenueByTariff[r.tariff] += rentalCost(r, r.durationMin);
+      ridesByTariff[r.tariff] += 1;
     }
+    const revenue = Object.values(revenueByTariff).reduce((a, b) => a + b, 0);
+    const avgDuration =
+      completed.length > 0
+        ? completed.reduce((sum, r) => sum + r.durationMin, 0) / completed.length
+        : 0;
 
-    return result;
-  }, [searchTerm, selectedCity, highBatteryOnly, sortKey, sortDirection]);
+    return {
+      activeCount: active.length,
+      revenue,
+      revenueByTariff,
+      ridesByTariff,
+      avgDuration,
+      utilisation: (active.length / FLEET_SIZE) * 100,
+      totalRides: billable.length,
+    };
+  }, [inRange]);
 
-  // Statystyki liczone zawsze na podstawie CAŁEJ floty (Trójmiasto),
-  // niezależnie od aktualnych filtrów wyszukiwarki.
-  const totalAvailable = mockStations.reduce((sum, s) => sum + s.available, 0);
-  const offlineCount = mockStations.filter((s) => s.status === "offline").length;
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return inRange
+      .filter((r) => (status === "all" ? true : r.status === status))
+      .filter((r) => (tariff === "all" ? true : r.tariff === tariff))
+      .filter((r) =>
+        term === ""
+          ? true
+          : `${r.id} ${r.bikeId} ${r.user} ${r.startStation} ${r.endStation ?? ""} ${r.city}`
+              .toLowerCase()
+              .includes(term),
+      )
+      .sort((a, b) => {
+        if (a.status === "active" && b.status !== "active") return -1;
+        if (b.status === "active" && a.status !== "active") return 1;
+        return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime();
+      });
+  }, [inRange, search, status, tariff]);
 
-  // Prawdziwa średnia z danych (nie symulacja) — liczona tylko ze stacji,
-  // które mają jakiekolwiek dostępne rowery (offline mają avgBattery = 0,
-  // co bez tego zaniżałoby wynik i wyglądałoby jak awaria danych).
-  const stationsWithBikes = mockStations.filter((s) => s.available > 0);
-  const avgFleetBattery = Math.round(
-    stationsWithBikes.reduce((sum, s) => sum + s.avgBattery, 0) / stationsWithBikes.length
-  );
+  const rangeLabel = DATE_RANGES.find((r) => r.id === range).label.toLowerCase();
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 transition-colors">
-      <Header theme={theme} toggleTheme={toggleTheme} />
+    <div className="min-h-screen bg-background">
+      <DashboardHeader activeCount={stats.activeCount} theme={theme} toggleTheme={toggleTheme} />
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
-        {/* Karty statystyk */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <StatCard
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
             icon={Bike}
-            label="Dostępne rowery (Trójmiasto)"
-            value={totalAvailable}
-            accent="bg-lime-500"
+            label="Aktywne wypożyczenia"
+            value={String(stats.activeCount)}
+            hint="rowery w terenie · aktualizacja na żywo"
+            tone="success"
           />
-          <StatCard
-            icon={AlertTriangle}
-            label="Stacje offline"
-            value={offlineCount}
-            accent="bg-red-500"
+          <KpiCard
+            icon={Coins}
+            label="Przychód"
+            value={pln(stats.revenue)}
+            hint={`${stats.totalRides} przejazdów · ${rangeLabel}`}
+            tone="brand"
           />
-          <StatCard
-            icon={BatteryCharging}
-            label="Średnia bateria floty"
-            value={`${avgFleetBattery}%`}
-            accent="bg-neutral-800 dark:bg-neutral-700"
+          <KpiCard
+            icon={Timer}
+            label="Średni czas przejazdu"
+            value={stats.avgDuration > 0 ? minutes(stats.avgDuration) : "—"}
+            hint="na podstawie zakończonych przejazdów"
+            tone="info"
           />
-        </div>
+          <KpiCard
+            icon={Gauge}
+            label="Flota w użyciu"
+            value={`${Math.round(stats.utilisation)}%`}
+            hint={`${stats.activeCount} z ${FLEET_SIZE} rowerów`}
+            tone="warning"
+            progress={stats.utilisation}
+          />
+        </section>
 
-        {/* Wykres — reaguje na wybrane miasto */}
-        <div className="mb-8">
-          <UsageChart city={selectedCity} />
-        </div>
+        <section className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <RevenueChart />
+          </div>
+          <div className="lg:col-span-2">
+            <TariffBreakdown
+              revenueByTariff={stats.revenueByTariff}
+              ridesByTariff={stats.ridesByTariff}
+              total={stats.revenue}
+            />
+          </div>
+        </section>
 
-        {/* Filtry + tabela */}
-        <FilterBar
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          selectedCity={selectedCity}
-          onCityChange={setSelectedCity}
-          highBatteryOnly={highBatteryOnly}
-          onToggleHighBattery={() => setHighBatteryOnly((prev) => !prev)}
-        />
-        <StationTable stations={visibleStations} onSortChange={handleSortChange} />
+        <section className="mt-8">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">Wypożyczenia</h2>
+              <p className="text-xs text-muted-foreground">
+                {visible.length} z {inRange.length} rekordów · okres: {rangeLabel}
+              </p>
+            </div>
+          </div>
 
-        {/* Kalkulator oszczędności CO2 / PLN */}
-        <div className="mt-8">
-          <CO2Calculator />
-        </div>
+          <RentalFilters
+            search={search}
+            onSearch={setSearch}
+            status={status}
+            onStatus={setStatus}
+            tariff={tariff}
+            onTariff={setTariff}
+            range={range}
+            onRange={setRange}
+          />
+
+          <div className="mt-4">
+            <RentalsTable rentals={visible} liveMinutes={liveMinutes} />
+          </div>
+        </section>
       </main>
     </div>
   );
